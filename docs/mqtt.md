@@ -28,6 +28,9 @@ curl \
   "https://api.docker.localhost/manage/config/"
 ```
 
+The token is rotated every quarter by the `rotate-manage-token` job (see [Scheduled jobs](scheduler.md#rotate-manage-token-job)).
+Read it from `.env` each time you need it; don't store a copy.
+
 Alternatively, use the config UI at `https://config.docker.localhost`.
 
 ## Publishing data manually
