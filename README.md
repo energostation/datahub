@@ -51,6 +51,9 @@ HTTPS :443 (Traefik) → api (Django REST)
 | adminer | `adminer` | Database management UI (debug profile) |
 | scheduler | `data-cron` | Cron-like scheduler for services in the `jobs` profile |
 
+Tags of the in-house images (`data-*`) are set once, in the `x-images` block at the top of each compose file.
+Services refer to them, e.g. `image: *data-api`.
+
 ## Accessing services
 
 ### Via domain name (default)

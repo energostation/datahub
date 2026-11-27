@@ -53,7 +53,7 @@ Runs missed while the scheduler was down are **not** caught up.
 1. Add a service to `datahub-services.yml` with `profiles: [jobs]` and `restart: "no"`:
    ```yaml
      cleanup:
-       image: test-dcreg.icool.cloud/data-api:vX
+       image: *data-api   # anchors from `x-images` at the top of the file
        restart: "no"
        command: cleanup_old_records
        networks: [energo]
@@ -123,7 +123,6 @@ removed sooner through `/manage/notify/devices/invalidate`; this job catches the
 
 - Use `--days N` to change the threshold: `run-job prune-push-devices prune_push_devices --days 180`.
 - It is safe while the api is running. A device that re-registers during the prune is simply recreated.
-- The service uses the data-api image. Bump its tag together with the `api` service.
 
 ## Rotate manage token job
 
@@ -155,6 +154,5 @@ says `ROLLBACK FAILED`; then fix things by hand, starting with `api`.
   deployed gets deployed by the rotation (and is pulled if missing).
 - The job mounts the project from the host, so `ENERGO__SCHEDULER__HOST_DIR` must be right (see above). If it is not,
   the job fails with `…/bin/rotate-manage-token.sh not found` and changes nothing.
-- The job needs the project mounted read-write and the docker socket. It uses the data-cron image; bump its tag
-  together with the `scheduler` service.
+- The job needs the project mounted read-write and the docker socket.
 - `config-backups/` keeps every old `.env`, so it holds old secrets. It is not committed; clean it up as you see fit.
