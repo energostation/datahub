@@ -18,13 +18,13 @@ volumes as everything else. Its logs go to Loki (label `energo.logs=true`), like
 |---|---|
 | `scheduler/crontab` | Schedules. Watched with inotify, so edits apply without a restart |
 | `db/backup.sh` | Script of the `backup` job |
-| `bin/rotate-manage-token.sh` | Script of the `rotate-manage-token` job |
+| `bin/rotate-api-tokens.sh` | Script of the `rotate-api-tokens` job |
 
 ## Configuration (`.env`)
 
 | Variable | Default | Description |
 |---|---|---|
-| `ENERGO__SCHEDULER__TZ` | `UTC` | Time zone the crontab is evaluated in, e.g. `Europe/Prague` |
+| `ENERGO__TZ` | `Europe/Prague` | Stack time zone, set in the config UI. The scheduler gets it as `TZ` and evaluates the crontab in it |
 | `ENERGO__SCHEDULER__HOST_DIR` | `/srv/datahub` | Absolute host path of the project. Must match where the repo really is (see below) |
 | `ENERGO__BACKUP__DIR` | `./backups` | Where backups are written (host path) |
 | `ENERGO__BACKUP__RETENTION_DAYS` | `14` | Backup directories older than this are deleted after each run, `0` = keep all |
@@ -124,35 +124,80 @@ removed sooner through `/manage/notify/devices/invalidate`; this job catches the
 - Use `--days N` to change the threshold: `run-job prune-push-devices prune_push_devices --days 180`.
 - It is safe while the api is running. A device that re-registers during the prune is simply recreated.
 
-## Rotate manage token job
+## Rotate API tokens job
 
-`rotate-manage-token` (quarterly, 04:00 on 1 Jan/Apr/Jul/Oct) replaces `ENERGO__DATA_API__MANAGE_API_TOKEN`
-in `.env` with a new random token (64 hex characters) and recreates every container that holds it.
-The script is `bin/rotate-manage-token.sh`. Containers read the token only when they start, so the order matters:
+`rotate-api-tokens` (quarterly, 04:00 on 1 Jan/Apr/Jul/Oct) replaces both data-api tokens in `.env` in the same run,
+each with a new random token (64 hex characters), and recreates every container that holds one:
 
-1. `.env` is copied to `config-backups/.env.backup.<timestamp>`, then the new token is written.
-2. `auditor` and `notifier` are stopped. Their MQTT sessions are persistent, so messages wait in the broker.
-   Left running, they would call the api with the old token, get 401 and drop the message.
-3. `api` is recreated and the job waits until it is healthy.
-4. The job checks that the api accepts the new token and rejects the old one.
-5. `auditor` and `notifier` start again and process the queued messages. `config` (core project) is recreated.
+| `.env` key | Container variable | Held by |
+|---|---|---|
+| `ENERGO__DATA_API__MANAGE_API_TOKEN` | `MANAGE_API_TOKEN` | `api`, `auditor`, `config` (as `DATA_API_TOKEN`) |
+| `ENERGO__DATA_API__NOTIFY_API_TOKEN` | `NOTIFY_API_TOKEN` | `api`, `notifier` |
+
+The script is `bin/rotate-api-tokens.sh`. Containers read the tokens only when they start, so the order matters:
+
+1. The job takes the `.env` lock (see [The .env lock](#the-env-lock) below) and copies `.env` to
+   `config-backups/.env.backup.<timestamp>`. If it cannot get the lock within 60 s, it aborts and nothing changes.
+2. Two new tokens are generated. The job aborts unless they differ from each other (data-api refuses to start when
+   the two tokens are equal) and from both old ones. They are written to a temporary file, which replaces `.env` only
+   if it has the same keys as the backup (plus a rotated key that was missing). Otherwise something changed `.env`
+   without the lock, and the job aborts without touching it. Then the job releases the lock.
+3. `auditor` and `notifier` are stopped. Their MQTT sessions are persistent, so messages wait in the broker.
+   Left running, they would call the api while it restarts or with an old token, and drop the message.
+4. `api` is recreated and the job waits until it is healthy.
+5. The job checks, from inside the api container, that the api accepts the new tokens and rejects the old ones:
+   - `GET /manage/notify/devices`: new manage token 200, old manage token 401 or 403.
+   - `GET /manage/notify/providers/0/reveal`: new notify token 404, old notify token 401 or 403, new manage token 403
+     (reveal is for the notify token only). Provider 0 never exists, so no secret is ever returned.
+6. The job reads `.env` again and checks that it still holds both new tokens. Config UI saves keep them (they read
+   `.env` under the lock), so this only fails if something wrote `.env` without the lock.
+7. `auditor` and `notifier` start again and process the queued messages. `config` (core project) is recreated.
    Only the `config` container is touched, not traefik, so HTTPS stays up.
 
-The whole run takes well under a minute. Calls to `/manage/` made with the old token fail from step 3 on, so
-nothing outside the stack should keep its own copy of the token.
+The whole run takes well under a minute. Calls to `/manage/` made with an old token fail from step 4 on, so
+nothing outside the stack should keep its own copy of either token.
 
-If any step fails, the job puts the backed-up `.env` back, recreates the same services with the previous
-token and exits non-zero, which shows up as a failed run on the Scheduler dashboard. If even that fails, its log
-says `ROLLBACK FAILED`; then fix things by hand, starting with `api`.
+If any step fails after `.env` was written, the job takes the lock again and sets the two token keys in the current
+`.env` back to their old values (a key it had appended is removed again). Everything else in `.env` stays, so settings
+saved in the config UI during the run are kept; the backup is not copied over `.env`. Then it recreates the same
+services with the previous tokens and exits non-zero, which shows up as a failed run on the Scheduler dashboard.
+If even that fails, its log says `ROLLBACK FAILED`; then fix things by hand, starting with `.env` (the backup is
+named in the log) and `api`.
 
-- Rotate now: `docker exec energo-scheduler run-job rotate-manage-token`, or straight from the host:
-  `DATAHUB_DIR=$PWD ./bin/rotate-manage-token.sh` (needs access to the docker daemon).
-- The token checks in step 4 run inside the api container (`docker compose exec api curl …`), so they work from
-  the host as well as from the job container.
+If the run is interrupted (host reboot, job container killed), the rollback does not run. `.env` then already holds
+the new tokens while `auditor` and `notifier` stay stopped (`restart: unless-stopped` does not bring back a stopped
+container). Recover by running the usual `docker compose … up -d` for both projects, with the same files and
+profiles you start the stack with (see [Running](running.md)). It recreates every container whose configuration
+changed, so `api`, `auditor`, `notifier` and `config` all start with the new tokens.
+
+- Rotate now: `docker exec energo-scheduler run-job rotate-api-tokens`, or straight from the host:
+  `DATAHUB_DIR=$PWD ./bin/rotate-api-tokens.sh` (needs access to the docker daemon).
+- Token values are never printed. The checks send the token to `curl` through stdin and discard the response body.
 - When `ENERGO__COMPOSE_EXPOSE_PORTS=true` in `.env`, the job includes the `*.ports.yml` overrides, so port bindings survive.
 - Services are recreated from the image tags currently in the compose files. A tag bumped in the file but not yet
   deployed gets deployed by the rotation (and is pulled if missing).
 - The job mounts the project from the host, so `ENERGO__SCHEDULER__HOST_DIR` must be right (see above). If it is not,
-  the job fails with `…/bin/rotate-manage-token.sh not found` and changes nothing.
+  the job fails with `…/bin/rotate-api-tokens.sh not found` and changes nothing.
 - The job needs the project mounted read-write and the docker socket.
 - `config-backups/` keeps every old `.env`, so it holds old secrets. It is not committed; clean it up as you see fit.
+- `LOCK_TIMEOUT` (seconds, default 60) and `WAIT_TIMEOUT` (seconds per `--wait`, default 120) can be set in the job's
+  environment to change how long it waits for the `.env` lock and for services to become healthy.
+- If the notify token may have leaked, rotating it is not enough: it can reveal every notify provider's secrets, so
+  also rotate the provider credentials themselves (FCM service account, SMTP password, webhook secret, email API key)
+  and update the providers.
+
+### The .env lock
+
+The job and the config app both rewrite `.env`, so they share a lock: an exclusive `flock` on `.env.lock`, next to
+`.env` (the config containers see the same file under `/srv/datahub`). Every read-modify-write of `.env` holds it from
+the read to the final rename, and `.env` is always replaced atomically: written to a temporary file in the same
+directory (`.env.rotate.tmp` for the job, `.env.<random>.tmp` for the config app), then renamed over `.env`, keeping
+its mode and owner.
+
+- The job holds the lock only while it reads and writes `.env` (a fraction of a second, twice at most: the rotation
+  and a rollback), never while services restart or during the token checks. It waits up to 60 s for it.
+- The config app (settings save, admin save, migrations, `make_env.py`) waits up to 30 s, then fails the save with an
+  error; it never writes without the lock.
+- Whoever runs first creates `.env.lock`. The job gives it the owner and mode of `.env`, so the config app, which does
+  not run as root, can open it too.
+- `.env.lock` and the temporary files are in `.gitignore`.

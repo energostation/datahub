@@ -2,11 +2,11 @@ name: datahub
 
 # In-house image tags: bump them here; services refer to them as `image: *<name>`.
 x-images:
-  data-api: &data-api test-dcreg.icool.cloud/data-api:v2519
+  data-api: &data-api test-dcreg.icool.cloud/data-api:v2537
   data-app: &data-app test-dcreg.icool.cloud/data-app:v2516
   data-logger: &data-logger test-dcreg.icool.cloud/data-logger:v2461
   data-auditor: &data-auditor test-dcreg.icool.cloud/data-auditor:v2457
-  data-notifier: &data-notifier test-dcreg.icool.cloud/data-notifier:v2493
+  data-notifier: &data-notifier test-dcreg.icool.cloud/data-notifier:v2538
   data-cron: &data-cron test-dcreg.icool.cloud/data-cron:v2449
 
 services:
@@ -169,9 +169,11 @@ services:
       GRAFANA_ADMIN_USER: ${ENERGO__DATA_API__GRAFANA_ADMIN_USER:-admin}
       GRAFANA_ADMIN_PASSWORD: ${ENERGO__DATA_API__GRAFANA_ADMIN_PASSWORD:-admin}
       GRAFANA_FERNET_KEY: ${ENERGO__DATA_API__GRAFANA_FERNET_KEY:-}
+      NOTIFY_FERNET_KEY: ${ENERGO__DATA_API__NOTIFY_FERNET_KEY:-}
+      NOTIFY_API_TOKEN: ${ENERGO__DATA_API__NOTIFY_API_TOKEN:-secretnotifytoken}
       REPORTS_DOWNLOAD_SECRET: ${ENERGO__DATA_API__REPORTS_DOWNLOAD_SECRET:-secretdownloadkey}
-      REPORTS_DOWNLOAD_BASE_URL: ${ENERGO__DATA_API__REPORTS_DOWNLOAD_BASE_URL:-https://share.${DOMAIN_SUFFIX}:-docker.localhost}
-      TIME_ZONE: ${ENERGO_TZ:-Europe/Prague}
+      REPORTS_DOWNLOAD_BASE_URL: ${ENERGO__DATA_API__REPORTS_DOWNLOAD_BASE_URL:-https://share.${DOMAIN_SUFFIX:-docker.localhost}}
+      TIME_ZONE: ${ENERGO__TZ:-Europe/Prague}
       METRICS_TOKEN: ${ENERGO__DATA_API__METRICS_TOKEN:-secretmetricstoken}
     networks:
       - energo
@@ -323,7 +325,8 @@ services:
       DATABASE_PORT: 5432
       EXTERNAL_CHECK_URL: "http://gatus:8080/api/v1/endpoints/services_data-notifier/external"
       EXTERNAL_CHECK_TOKEN: ${ENERGO_EXTERNAL_CHECK_TOKEN_DATA_NOTIFIER:-bflmpsvz}
-      MANAGE_API_TOKEN: ${ENERGO__DATA_API__MANAGE_API_TOKEN:-secretmanagetoken}
+      # default must match the api service's NOTIFY_API_TOKEN default
+      NOTIFY_API_TOKEN: ${ENERGO__DATA_API__NOTIFY_API_TOKEN:-secretnotifytoken}
       MANAGE_API_URL: "http://api:8000"
       LOG_LEVEL: DEBUG
     networks:
@@ -544,7 +547,7 @@ services:
     container_name: energo-scheduler
     restart: unless-stopped
     environment:
-      TZ: ${ENERGO_TZ:-Europe/Prague}
+      TZ: ${ENERGO__TZ:-Europe/Prague}
       DATAHUB_DIR: ${ENERGO__SCHEDULER__HOST_DIR:-/srv/datahub}
     volumes:
       # Mounted at the host's own path so relative bind mounts of job services resolve correctly.
@@ -571,12 +574,12 @@ services:
       - "energo.logs=true"
     profiles:
       - jobs
-  # Rotates MANAGE_API_TOKEN in .env and recreates api, auditor, notifier and config.
-  # Uses the data-cron image for its docker CLI.
-  rotate-manage-token:
+  # Rotates MANAGE_API_TOKEN and NOTIFY_API_TOKEN in .env (both in one run) and
+  # recreates api, auditor, notifier and config. Uses the data-cron image for its docker CLI.
+  rotate-api-tokens:
     image: *data-cron
     restart: "no"
-    entrypoint: ["/bin/sh", "${ENERGO__SCHEDULER__HOST_DIR:-/srv/datahub}/bin/rotate-manage-token.sh"]
+    entrypoint: ["/bin/sh", "${ENERGO__SCHEDULER__HOST_DIR:-/srv/datahub}/bin/rotate-api-tokens.sh"]
     environment:
       DATAHUB_DIR: ${ENERGO__SCHEDULER__HOST_DIR:-/srv/datahub}
     volumes:

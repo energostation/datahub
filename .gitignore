@@ -5,3 +5,5 @@ ssl/
 !ssl/proxy/placeholder
 config-backups/
 backups/
+.env.lock
+.env.*.tmp

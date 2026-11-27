@@ -1,5 +1,5 @@
 # DataHub scheduled jobs (supercronic syntax = standard 5-field cron, optional 6th/7th field).
-# Times are in the scheduler's TZ (ENERGO__SCHEDULER__TZ, default UTC).
+# Times are in the scheduler's TZ (ENERGO__TZ in .env, default Europe/Prague).
 # Each line starts a one-shot service from the `jobs` profile of datahub-services.yml.
 # The file is watched; edits are picked up without restarting the scheduler.
 #
@@ -9,5 +9,5 @@
 # Delete push devices not seen for 270 days (FCM token expiry)
 0 3 * * *   run-job prune-push-devices
 
-# Rotate MANAGE_API_TOKEN quarterly (04:00 on 1 Jan/Apr/Jul/Oct)
-0 4 1 */3 *   run-job rotate-manage-token
+# Rotate MANAGE_API_TOKEN and NOTIFY_API_TOKEN quarterly (04:00 on 1 Jan/Apr/Jul/Oct)
+0 4 1 */3 *   run-job rotate-api-tokens
