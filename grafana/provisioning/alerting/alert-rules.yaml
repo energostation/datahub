@@ -577,3 +577,113 @@ groups:
               # other.
               conditions:
                 - evaluator: { type: gt, params: [900] }
+
+  # ----------------------------------------------------------------------------------
+  # data-notify's own /metrics endpoint (job="notifier", notifier:9464). Gatus already
+  # owns notifier liveness through its external endpoint, which only reports "connected
+  # to MQTT and the last message was processed", so it stays green while the notifier
+  # cannot load or unlock its providers. This group carries only that.
+  #
+  # noDataState is OK here, unlike the rest of this file: the notify_* series are absent
+  # whenever the notifier runs an image without metrics, is stopped (rotate-api-tokens
+  # stops it on purpose), or its scrape fails, and notifier down is Gatus's alert, not
+  # ours. execErrState stays Error: a failing query means Prometheus is broken, which a
+  # missing target never causes.
+  - orgId: 1
+    name: notifier
+    folder: DataHub Alerts
+    interval: 1m
+    rules:
+      - uid: notifier-reveal-config-error
+        title: Notifier cannot reveal provider secrets
+        condition: C
+        for: 0m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: data-api refused to reveal a notify provider's secrets (HTTP 403/503) — NOTIFY_API_TOKEN differs between the api and notifier containers, or NOTIFY_FERNET_KEY is not set on the api. Providers keep their last good configuration; new or never-revealed ones are skipped.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              range: false
+              editorMode: code
+              expr: increase(notify_provider_reveal_failures_total{job="notifier", reason="config_error"}[10m])
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              # A config error repeats on every 10 s refresh until fixed, so any
+              # increase is real; reason="other" (timeouts, 5xx) is left out.
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+
+      - uid: notifier-provider-registry-stale
+        title: Notifier provider registry stale
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: The notifier has not refreshed its provider list from data-api for over 5 minutes (normally every 10 s) — data-api is unreachable or rejects NOTIFY_API_TOKEN, so provider changes are not picked up.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              range: false
+              editorMode: code
+              # The timestamp is 0 until the first successful refresh, so a notifier that
+              # never refreshed since it started also fires (after `for`).
+              expr: time() - notify_provider_refresh_last_success_timestamp_seconds{job="notifier"}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              # tune: seconds since the last good refresh
+              conditions:
+                - evaluator: { type: gt, params: [300] }
+
+      - uid: notifier-push-failing
+        title: Notifier push failing
+        condition: C
+        for: 0m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: Push notifications are not being sent — auth_failed (no FCM access token, the service account key is wrong or revoked) or config_error (the push provider has no valid service_account). Fix the push provider's credentials.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              range: false
+              editorMode: code
+              # One series per result, so the alert's labels say which one it is.
+              expr: increase(notify_push_total{job="notifier", result=~"auth_failed|config_error"}[15m])
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              # Both results need a fix, never a retry, so any increase is real.
+              conditions:
+                - evaluator: { type: gt, params: [0] }

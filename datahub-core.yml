@@ -2,7 +2,7 @@ name: hubconfig
 
 # In-house image tags: bump them here; services refer to them as `image: *<name>`.
 x-images:
-  data-config: &data-config test-dcreg.icool.cloud/data-config:v2535
+  data-config: &data-config test-dcreg.icool.cloud/data-config:v2549
 
 services:
   config-make:

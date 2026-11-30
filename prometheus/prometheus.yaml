@@ -39,3 +39,6 @@ scrape_configs:
   - job_name: 'scheduler'
     static_configs:
       - targets: ["scheduler:9746"]
+  - job_name: 'notifier'
+    static_configs:
+      - targets: ["notifier:9464"]

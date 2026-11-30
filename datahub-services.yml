@@ -2,11 +2,11 @@ name: datahub
 
 # In-house image tags: bump them here; services refer to them as `image: *<name>`.
 x-images:
-  data-api: &data-api test-dcreg.icool.cloud/data-api:v2537
+  data-api: &data-api test-dcreg.icool.cloud/data-api:v2550
   data-app: &data-app test-dcreg.icool.cloud/data-app:v2516
   data-logger: &data-logger test-dcreg.icool.cloud/data-logger:v2461
   data-auditor: &data-auditor test-dcreg.icool.cloud/data-auditor:v2457
-  data-notifier: &data-notifier test-dcreg.icool.cloud/data-notifier:v2538
+  data-notifier: &data-notifier test-dcreg.icool.cloud/data-notifier:v2552
   data-cron: &data-cron test-dcreg.icool.cloud/data-cron:v2449
 
 services:
