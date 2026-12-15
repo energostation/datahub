@@ -11,7 +11,7 @@ multi-node clustering.
 | **TimescaleDB** | CPU, RAM, disk I/O, storage | Number of PLCs × arguments × sampling rate |
 | **VerneMQ** | RAM, sockets, CPU (TLS) | Concurrent MQTT connections |
 | **Traefik** | CPU (TLS termination) | HTTPS + MQTTS request rate |
-| **Subscribers** (datalogger, auditor, notifier) | CPU, RAM | Inbound message rate |
+| **Subscribers** (datalogger, apps, auditor, notifier) | CPU, RAM | Inbound message rate |
 
 ### Small Production (10–50 PLCs)
 

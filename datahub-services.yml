@@ -2,12 +2,13 @@ name: datahub
 
 # In-house image tags: bump them here; services refer to them as `image: *<name>`.
 x-images:
-  data-api: &data-api test-dcreg.icool.cloud/data-api:v2550
+  data-api: &data-api test-dcreg.icool.cloud/data-api:v2611
   data-app: &data-app test-dcreg.icool.cloud/data-app:v2516
-  data-logger: &data-logger test-dcreg.icool.cloud/data-logger:v2461
+  data-logger: &data-logger test-dcreg.icool.cloud/data-logger:v2612
   data-auditor: &data-auditor test-dcreg.icool.cloud/data-auditor:v2457
   data-notifier: &data-notifier test-dcreg.icool.cloud/data-notifier:v2552
   data-cron: &data-cron test-dcreg.icool.cloud/data-cron:v2449
+  apps: &apps test-dcreg.icool.cloud/apps:v2613
 
 services:
   postgres:
@@ -279,6 +280,37 @@ services:
       - "energo.logs=true"
     profiles:
       - base
+  apps:
+    image: *apps
+    container_name: energo-apps
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      mqtt:
+        condition: service_started
+    restart: unless-stopped
+    environment:
+      MQTT_HOST: mqtt
+      MQTT_USERNAME: ${ENERGO__MQTT__USERNAME:-subscriber}
+      MQTT_PASSWORD: ${ENERGO__MQTT__PASSWORD:-password}
+      # must match the auth row data-api's createsuperbroker provisions for role `apps`
+      MQTT_CLIENT_ID: energo-apps
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      DATABASE_NAME: ${ENERGO_POSTGRES__DATA_LOGGER__DATABASE:-logger}
+      DATABASE_USER: ${ENERGO_POSTGRES__DATA_LOGGER__USERNAME:-logger}
+      DATABASE_PASS: ${ENERGO_POSTGRES__DATA_LOGGER__PASSWORD:-logger}
+      EXTERNAL_CHECK_URL: "http://gatus:8080/api/v1/endpoints/services_apps/external"
+      EXTERNAL_CHECK_TOKEN: ${ENERGO_EXTERNAL_CHECK_TOKEN_APPS:-bflmpsvz}
+      LOG_LEVEL: INFO
+    networks:
+      - energo
+    labels:
+      - "energo.logs=true"
+    profiles:
+      - base
   auditor:
     image: *data-auditor
     container_name: energo-auditor
@@ -392,6 +424,7 @@ services:
       EXTERNAL_CHECK_TOKEN_DATA_LOGGER: ${ENERGO_EXTERNAL_CHECK_TOKEN_DATA_LOGGER:-bflmpsvz}
       EXTERNAL_CHECK_TOKEN_DATA_NOTIFIER: ${ENERGO_EXTERNAL_CHECK_TOKEN_DATA_NOTIFIER:-bflmpsvz}
       EXTERNAL_CHECK_TOKEN_DATA_AUDITOR: ${ENERGO_EXTERNAL_CHECK_TOKEN_DATA_AUDITOR:-bflmpsvz}
+      EXTERNAL_CHECK_TOKEN_APPS: ${ENERGO_EXTERNAL_CHECK_TOKEN_APPS:-bflmpsvz}
       SLACK_WEBHOOK_URL: ${ENERGO__GATUS__SLACK_WEBHOOK_URL:-}
       GATUS_DELAY_START_SECONDS: 60
     volumes:

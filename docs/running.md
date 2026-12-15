@@ -8,7 +8,7 @@ The project uses two compose files, each with named profiles:
 |---|---|---|
 | `datahub-core.yml` | `config` | `config-make` (one-time init) |
 | `datahub-core.yml` | `base` | Traefik (reverse proxy), config UI |
-| `datahub-services.yml` | `base` | postgres, migrate, mqtt, api, app, datalogger, auditor, notifier, grafana, static, collectstatic, scheduler |
+| `datahub-services.yml` | `base` | postgres, migrate, mqtt, api, app, datalogger, apps, auditor, notifier, grafana, static, collectstatic, scheduler |
 | `datahub-services.yml` | `monitoring` | gatus, prometheus, exporter-postgres |
 | `datahub-services.yml` | `debug` | adminer |
 | `datahub-services.yml` | `jobs` | one-shot scheduled jobs (backup), never started by `up`, see [Scheduled jobs](scheduler.md) |
@@ -22,7 +22,7 @@ docker compose -f datahub-core.yml --profile=base up -d
 docker compose -f datahub-services.yml --profile=base up -d
 ```
 
-Starts: Traefik, config UI, postgres, mqtt, api, app, datalogger, auditor, notifier, grafana, static.
+Starts: Traefik, config UI, postgres, mqtt, api, app, datalogger, apps, auditor, notifier, grafana, static.
 
 ### With monitoring
 

@@ -428,11 +428,11 @@ groups:
               refId: C
               type: threshold
               expression: A
-              # tune: datalogger, auditor and notifier hold permanent sessions, so a
-              # healthy broker never drops below 3. Raise if more always-on clients
+              # tune: datalogger, apps, auditor and notifier hold permanent sessions, so a
+              # healthy broker never drops below 4. Raise if more always-on clients
               # (PLCs, the API) are expected to stay connected.
               conditions:
-                - evaluator: { type: lt, params: [3] }
+                - evaluator: { type: lt, params: [4] }
 
       - uid: mqtt-ingest-stalled
         title: MQTT telemetry ingest stalled

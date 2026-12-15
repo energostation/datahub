@@ -106,3 +106,10 @@ external-endpoints:
     token: "${EXTERNAL_CHECK_TOKEN_DATA_AUDITOR}"
     alerts:
       - type: slack
+  - name: apps
+    type: EXTERNAL
+    group: services
+    interval: 30s
+    token: "${EXTERNAL_CHECK_TOKEN_APPS}"
+    alerts:
+      - type: slack

@@ -21,6 +21,7 @@ Everything runs as Docker Compose services managed by systemd.
 ```
 PLC → MQTTS :8883 (Traefik TCP/SNI) → VerneMQ
                                         ├─ datalogger → TimescaleDB (logger DB)
+                                        ├─ apps       → MPC plans → TimescaleDB (logger DB)
                                         ├─ auditor    → auditing messages processing
                                         └─ notifier   → sends alerts
 
@@ -41,6 +42,7 @@ HTTPS :443 (Traefik) → api (Django REST)
 | api | `data-api` | Django REST API, manages MQTT users and PLC config |
 | app | `data-app` | Web application for PLC communication |
 | datalogger | `data-logger` | Subscribes to MQTT, writes to TimescaleDB |
+| apps | `apps` | Subscribes to MQTT, writes MPC plans to TimescaleDB (single instance) |
 | auditor | `data-auditor` | Subscribes to MQTT, validates incoming data |
 | notifier | `data-notifier` | Subscribes to MQTT, sends alerts |
 | grafana | `grafana/grafana` | Data visualization |
@@ -51,7 +53,7 @@ HTTPS :443 (Traefik) → api (Django REST)
 | adminer | `adminer` | Database management UI (debug profile) |
 | scheduler | `data-cron` | Cron-like scheduler for services in the `jobs` profile |
 
-Tags of the in-house images (`data-*`) are set once, in the `x-images` block at the top of each compose file.
+Tags of the in-house images (`data-*`, `apps`) are set once, in the `x-images` block at the top of each compose file.
 Services refer to them, e.g. `image: *data-api`.
 
 ## Accessing services
