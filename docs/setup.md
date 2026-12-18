@@ -44,3 +44,22 @@ docker compose -f datahub-core.yml --profile=config up
 ```
 
 This uses the `config-make` container. After it exits, edit the generated `.env` as needed.
+
+## Sentry (optional)
+
+Each in-house Python service can report its errors to Sentry. Set the DSNs on the *Sentry* tab of the config UI, or directly in `.env`. An empty or missing DSN turns Sentry off for that service. Several services may share one DSN: every event carries a `service` tag with the compose service name.
+
+| `.env` key | Service |
+|------------|---------|
+| `ENERGO__DATA_API__SENTRY_DSN` | `api` (also the `prune-push-devices` job) |
+| `ENERGO__DATA_LOGGER__SENTRY_DSN` | `datalogger` |
+| `ENERGO__DATA_AUDITOR__SENTRY_DSN` | `auditor` |
+| `ENERGO__DATA_NOTIFIER__SENTRY_DSN` | `notifier` |
+| `ENERGO__APPS__SENTRY_DSN` | `apps` |
+| `ENERGO__CONFIG__SENTRY_DSN` | `config` |
+
+Compose passes each one to its container as `SENTRY_DSN`.
+
+`ENERGO__SENTRY_ENVIRONMENT`, also on the *Sentry* tab, names this installation. Every service gets it as `SENTRY_ENVIRONMENT`, so events from several installations that share a DSN can be told apart. Empty means `production`.
+
+Containers read these variables only at start, so restart the services after a change.

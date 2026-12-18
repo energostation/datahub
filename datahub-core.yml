@@ -2,7 +2,7 @@ name: hubconfig
 
 # In-house image tags: bump them here; services refer to them as `image: *<name>`.
 x-images:
-  data-config: &data-config test-dcreg.icool.cloud/data-config:v2614
+  data-config: &data-config test-dcreg.icool.cloud/data-config:v2639
 
 services:
   config-make:
@@ -33,6 +33,9 @@ services:
       DOCKER_PASSWORD: ${ENERGO__DOCKER__PASSWORD:-}
       IGNORE_GIT_ERRORS: ${ENERGO__CONFIG__IGNORE_GIT_ERRORS:-false}
       COMPOSE_EXPOSE_PORTS: ${ENERGO__COMPOSE_EXPOSE_PORTS:-false}
+      # optional, empty = Sentry off
+      SENTRY_DSN: ${ENERGO__CONFIG__SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${ENERGO__SENTRY_ENVIRONMENT:-production}
     networks:
       - energo
     healthcheck:
